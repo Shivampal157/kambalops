@@ -24,14 +24,12 @@ export const AwsTelemetryPanel: React.FC<Props> = ({ snapshot }) => {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-slate-800 bg-[#111722] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-          <div>
-            <h2 className="text-sm font-bold text-slate-100">
-              Service Calls ({snapshot.aws_mode} · {snapshot.aws_region})
-            </h2>
-          </div>
-          <div className="flex flex-wrap gap-2 font-mono text-[11px] text-slate-400">
+      <div className="rounded border border-[#cfc9bc] bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e0d5] pb-3">
+          <h2 className="text-sm font-bold text-stone-900">
+            AWS Service Activity ({snapshot.aws_mode} · {snapshot.aws_region})
+          </h2>
+          <div className="flex flex-wrap gap-2 font-mono text-[11px] text-stone-600">
             <span>table={snapshot.table_name}</span>
             <span>·</span>
             <span>bus={snapshot.event_bus_name}</span>
@@ -40,27 +38,29 @@ export const AwsTelemetryPanel: React.FC<Props> = ({ snapshot }) => {
 
         <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {(Object.keys(SERVICE_ROLES) as AwsTelemetryEvent['service'][]).map((svc) => (
-            <div key={svc} className="rounded border border-slate-800 bg-[#0c1118] p-3">
+            <div key={svc} className="rounded border border-[#e5e0d5] bg-[#faf8f4] p-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-200">{svc}</span>
-                <span className="font-mono text-xs text-slate-400">{counts[svc] || 0}</span>
+                <span className="text-xs font-bold text-stone-900">{svc}</span>
+                <span className="font-mono text-xs font-semibold text-[#c2410c]">{counts[svc] || 0}</span>
               </div>
-              <p className="mt-1 text-[11px] text-slate-500">{SERVICE_ROLES[svc]}</p>
+              <p className="mt-1 text-[11px] text-stone-600">{SERVICE_ROLES[svc]}</p>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-[#111722] p-4">
+      <div className="rounded border border-[#cfc9bc] bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Recent SDK Operations</h3>
-          <span className="font-mono text-[11px] text-slate-500">{snapshot.telemetry.length} entries</span>
+          <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-stone-600">
+            SDK Operation Log
+          </h3>
+          <span className="font-mono text-[11px] text-stone-500">{snapshot.telemetry.length} entries</span>
         </div>
 
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-800 font-mono text-[11px] text-slate-400">
+              <tr className="border-b border-[#e5e0d5] font-mono text-[11px] text-stone-500">
                 <th className="py-2 pr-3">Time</th>
                 <th className="py-2 pr-3">Service</th>
                 <th className="py-2 pr-3">Operation</th>
@@ -69,33 +69,33 @@ export const AwsTelemetryPanel: React.FC<Props> = ({ snapshot }) => {
                 <th className="py-2">Summary</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-[#ece8df]">
               {snapshot.telemetry.map((ev) => (
-                <tr key={ev.event_id} className="hover:bg-slate-800/20">
-                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px] text-slate-500">
+                <tr key={ev.event_id} className="hover:bg-[#faf8f4]">
+                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px] text-stone-500">
                     {new Date(ev.timestamp).toLocaleTimeString([], { hour12: false })}
                   </td>
-                  <td className="whitespace-nowrap py-2 pr-3 font-medium text-slate-200">{ev.service}</td>
-                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px] text-sky-300">{ev.operation}</td>
-                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px]">
+                  <td className="whitespace-nowrap py-2 pr-3 font-semibold text-stone-900">{ev.service}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px] text-[#0369a1]">{ev.operation}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px] font-semibold">
                     <span
                       className={
                         ev.status === 'SUCCESS'
-                          ? 'text-emerald-400'
+                          ? 'text-emerald-700'
                           : ev.status === 'CONFLICT'
-                          ? 'text-amber-400'
+                          ? 'text-[#c2410c]'
                           : ev.status === 'DENIED'
-                          ? 'text-red-400'
-                          : 'text-slate-400'
+                          ? 'text-red-700'
+                          : 'text-stone-600'
                       }
                     >
                       {ev.status}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px] text-slate-400">
+                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px] text-stone-600">
                     {ev.latency_ms} ms
                   </td>
-                  <td className="py-2 text-slate-300">{ev.summary}</td>
+                  <td className="py-2 text-stone-700">{ev.summary}</td>
                 </tr>
               ))}
             </tbody>

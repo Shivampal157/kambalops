@@ -66,18 +66,18 @@ export const CedarPlayground: React.FC<Props> = ({ volunteers, hubs, onRefresh }
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
       <div className="space-y-4 lg:col-span-6">
-        <div className="rounded-lg border border-slate-800 bg-[#111722] p-4">
-          <div className="font-mono text-[11px] uppercase tracking-wide text-slate-400">
+        <div className="rounded border border-[#cfc9bc] bg-white p-4 shadow-sm">
+          <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-stone-500">
             AWS Cedar Authorization (cedarpy)
           </div>
-          <h2 className="mt-0.5 text-base font-bold text-slate-100">Policy Evaluation Check</h2>
-          <p className="mt-1 text-xs text-slate-400">
-            Checks principal attributes (KYC verification, role, vehicle capacity, active leases) against{' '}
-            <code className="text-slate-200">infra/cedar/kambalops.cedar</code> before mutating DynamoDB.
+          <h2 className="mt-0.5 text-base font-bold text-stone-900">Policy Evaluation Bench</h2>
+          <p className="mt-1 text-xs text-stone-600">
+            Validates principal attributes (KYC verification, role, vehicle capacity, active leases) against{' '}
+            <code className="font-mono text-stone-900">infra/cedar/kambalops.cedar</code> prior to DynamoDB mutations.
           </p>
 
           <div className="mt-4">
-            <div className="text-[11px] font-medium text-slate-400">Test Cases</div>
+            <div className="font-mono text-[11px] font-semibold uppercase text-stone-500">Sample Checks</div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <button
                 onClick={() =>
@@ -89,7 +89,7 @@ export const CedarPlayground: React.FC<Props> = ({ volunteers, hubs, onRefresh }
                     active_claims_override: 0,
                   })
                 }
-                className="rounded border border-slate-700 bg-[#0c1118] px-2.5 py-1 text-xs text-slate-200 hover:border-slate-500"
+                className="rounded border border-stone-300 bg-[#faf8f4] px-2.5 py-1 text-xs font-medium text-stone-800 hover:bg-stone-100"
               >
                 Volunteer on Reserve (Deny)
               </button>
@@ -103,7 +103,7 @@ export const CedarPlayground: React.FC<Props> = ({ volunteers, hubs, onRefresh }
                     active_claims_override: 0,
                   })
                 }
-                className="rounded border border-slate-700 bg-[#0c1118] px-2.5 py-1 text-xs text-slate-200 hover:border-slate-500"
+                className="rounded border border-stone-300 bg-[#faf8f4] px-2.5 py-1 text-xs font-medium text-stone-800 hover:bg-stone-100"
               >
                 Night Captain on Reserve (Allow)
               </button>
@@ -117,7 +117,7 @@ export const CedarPlayground: React.FC<Props> = ({ volunteers, hubs, onRefresh }
                     active_claims_override: 0,
                   })
                 }
-                className="rounded border border-slate-700 bg-[#0c1118] px-2.5 py-1 text-xs text-slate-200 hover:border-slate-500"
+                className="rounded border border-stone-300 bg-[#faf8f4] px-2.5 py-1 text-xs font-medium text-stone-800 hover:bg-stone-100"
               >
                 Unverified KYC (Deny)
               </button>
@@ -131,20 +131,20 @@ export const CedarPlayground: React.FC<Props> = ({ volunteers, hubs, onRefresh }
                     active_claims_override: 2,
                   })
                 }
-                className="rounded border border-slate-700 bg-[#0c1118] px-2.5 py-1 text-xs text-slate-200 hover:border-slate-500"
+                className="rounded border border-stone-300 bg-[#faf8f4] px-2.5 py-1 text-xs font-medium text-stone-800 hover:bg-stone-100"
               >
-                2 Active Leases Limit (Deny)
+                2 Active Leases Cap (Deny)
               </button>
             </div>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-[11px] text-slate-400">Principal</label>
+              <label className="text-[11px] font-medium text-stone-600">Principal</label>
               <select
                 value={volunteerId}
                 onChange={(e) => setVolunteerId(e.target.value)}
-                className="mt-1 w-full rounded border border-slate-700 bg-[#0c1118] px-2.5 py-1.5 text-xs text-slate-100"
+                className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900"
               >
                 {volunteers.map((v) => (
                   <option key={v.volunteer_id} value={v.volunteer_id}>
@@ -154,11 +154,11 @@ export const CedarPlayground: React.FC<Props> = ({ volunteers, hubs, onRefresh }
               </select>
             </div>
             <div>
-              <label className="text-[11px] text-slate-400">Resource</label>
+              <label className="text-[11px] font-medium text-stone-600">Resource</label>
               <select
                 value={bundleId}
                 onChange={(e) => setBundleId(e.target.value)}
-                className="mt-1 w-full rounded border border-slate-700 bg-[#0c1118] px-2.5 py-1.5 text-xs text-slate-100"
+                className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900"
               >
                 {allBundles.map((b) => (
                   <option key={b.bundle_id} value={b.bundle_id}>
@@ -168,25 +168,25 @@ export const CedarPlayground: React.FC<Props> = ({ volunteers, hubs, onRefresh }
               </select>
             </div>
             <div>
-              <label className="text-[11px] text-slate-400">Requested Quantity</label>
+              <label className="text-[11px] font-medium text-stone-600">Requested Quantity</label>
               <input
                 type="number"
                 min={1}
                 max={120}
                 value={qty}
                 onChange={(e) => setQty(Number(e.target.value))}
-                className="mt-1 w-full rounded border border-slate-700 bg-[#0c1118] px-2.5 py-1.5 font-mono text-xs text-slate-100"
+                className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs text-stone-900"
               />
             </div>
             <div>
-              <label className="text-[11px] text-slate-400">Active Claims (context)</label>
+              <label className="text-[11px] font-medium text-stone-600">Active Claims (context)</label>
               <input
                 type="number"
                 min={0}
                 max={5}
                 value={activeOverride}
                 onChange={(e) => setActiveOverride(Number(e.target.value))}
-                className="mt-1 w-full rounded border border-slate-700 bg-[#0c1118] px-2.5 py-1.5 font-mono text-xs text-slate-100"
+                className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs text-stone-900"
               />
             </div>
           </div>
@@ -194,29 +194,32 @@ export const CedarPlayground: React.FC<Props> = ({ volunteers, hubs, onRefresh }
           <button
             onClick={() => runEval()}
             disabled={loading}
-            className="mt-4 w-full rounded-md bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-white disabled:opacity-50"
+            className="mt-4 w-full rounded bg-[#141820] px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
           >
-            {loading ? 'Evaluating...' : 'Run is_authorized()'}
+            {loading ? 'Evaluating...' : 'Evaluate cedarpy.is_authorized()'}
           </button>
 
           {result && (
             <div
               className={`mt-4 rounded border p-3.5 ${
                 result.decision === 'ALLOW'
-                  ? 'border-emerald-700/60 bg-emerald-950/25'
-                  : 'border-red-700/60 bg-red-950/25'
+                  ? 'border-emerald-400 bg-emerald-50'
+                  : 'border-red-300 bg-red-50'
               }`}
             >
               <div className="flex items-center justify-between font-mono text-xs">
-                <span className={result.decision === 'ALLOW' ? 'font-bold text-emerald-300' : 'font-bold text-red-300'}>
-                  {result.decision}
+                <span className={result.decision === 'ALLOW' ? 'font-bold text-emerald-800' : 'font-bold text-red-800'}>
+                  DECISION: {result.decision}
                 </span>
-                <span className="text-slate-400">{result.latency_ms} ms</span>
+                <span className="text-stone-600">{result.latency_ms} ms</span>
               </div>
-              <p className="mt-1.5 text-xs text-slate-200">{result.explanation}</p>
+              <p className="mt-1.5 text-xs text-stone-800">{result.explanation}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {result.determining_policies.map((p) => (
-                  <span key={p} className="rounded bg-black/40 px-2 py-0.5 font-mono text-[11px] text-slate-300">
+                  <span
+                    key={p}
+                    className="rounded border border-stone-300 bg-white px-2 py-0.5 font-mono text-[11px] text-stone-800"
+                  >
                     @id(&quot;{p}&quot;)
                   </span>
                 ))}
@@ -227,12 +230,12 @@ export const CedarPlayground: React.FC<Props> = ({ volunteers, hubs, onRefresh }
       </div>
 
       <div className="lg:col-span-6">
-        <div className="h-full rounded-lg border border-slate-800 bg-[#111722] p-4">
+        <div className="h-full rounded border border-[#cfc9bc] bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between font-mono text-xs">
-            <span className="text-slate-300">infra/cedar/kambalops.cedar</span>
-            <span className="text-[11px] text-slate-500">PolicySet</span>
+            <span className="font-semibold text-stone-800">infra/cedar/kambalops.cedar</span>
+            <span className="text-[11px] text-stone-500">Loaded PolicySet</span>
           </div>
-          <pre className="mt-3 max-h-[500px] overflow-auto rounded border border-slate-800 bg-[#0c1118] p-3.5 font-mono text-[11px] leading-relaxed text-slate-300">
+          <pre className="mt-3 max-h-[500px] overflow-auto rounded bg-[#141820] p-3.5 font-mono text-[11px] leading-relaxed text-slate-200">
             {policySource}
           </pre>
         </div>
