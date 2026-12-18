@@ -1,0 +1,83 @@
+{
+  "Comment": "KambalOps Claim Lease Saga — guarantees zero orphaned winter blankets by auto-expiring stalled pickups and atomically restoring hub inventory in DynamoDB.",
+  "StartAt": "WaitForPickupLeaseWindow",
+  "States": {
+    "WaitForPickupLeaseWindow": {
+      "Type": "Wait",
+      "SecondsPath": "$.leaseWindowSeconds",
+      "Next": "CheckClaimStatus"
+    },
+    "CheckClaimStatus": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:getItem",
+      "Parameters": {
+        "TableName": "${KambalOpsTableName}",
+        "Key": {
+          "PK": { "S.$": "States.Format('CLAIM#{}', $.claimId)" },
+          "SK": { "S": "META" }
+        }
+      },
+      "ResultPath": "$.claimRecord",
+      "Next": "IsDeliveryCompleted"
+    },
+    "IsDeliveryCompleted": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.claimRecord.Item.status.S",
+          "StringEquals": "DELIVERED",
+          "Next": "LeaseCompletedSuccessfully"
+        },
+        {
+          "Variable": "$.claimRecord.Item.status.S",
+          "StringEquals": "EXPIRED",
+          "Next": "AlreadyExpired"
+        }
+      ],
+      "Default": "AtomicReleaseExpiredLease"
+    },
+    "AtomicReleaseExpiredLease": {
+      "Type": "Task",
+      "Resource": "${LeaseReaperFunctionArn}",
+      "Parameters": {
+        "claimId.$": "$.claimId",
+        "reason": "LEASE_TTL_TIMEOUT_AUTO_RECOVERY"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["States.TaskFailed", "Lambda.ServiceException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "ResultPath": "$.reaperResult",
+      "Next": "EmitLeaseExpiredEvent"
+    },
+    "EmitLeaseExpiredEvent": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::events:putEvents",
+      "Parameters": {
+        "Entries": [
+          {
+            "Source": "kambalops.saga",
+            "DetailType": "ClaimLeaseExpiredAndRestored",
+            "EventBusName": "${EventBusName}",
+            "Detail": {
+              "claimId.$": "$.claimId",
+              "restoredQty.$": "$.reaperResult.restoredQty",
+              "hubId.$": "$.reaperResult.hubId"
+            }
+          }
+        ]
+      },
+      "End": true
+    },
+    "LeaseCompletedSuccessfully": {
+      "Type": "Succeed"
+    },
+    "AlreadyExpired": {
+      "Type": "Succeed"
+    }
+  }
+}

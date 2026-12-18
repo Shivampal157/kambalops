@@ -1,0 +1,46 @@
+services:
+  localstack:
+    image: localstack/localstack:3.8
+    container_name: kambalops-localstack
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=dynamodb,events,sns,s3,stepfunctions
+      - DEFAULT_REGION=ap-south-1
+      - DEBUG=0
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kambalops-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - AWS_MODE=localstack
+      - AWS_ENDPOINT_URL=http://localstack:4566
+      - AWS_DEFAULT_REGION=ap-south-1
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - TABLE_NAME=kambalops-local
+      - EVENT_BUS_NAME=kambalops-bus-local
+    depends_on:
+      localstack:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: kambalops-frontend
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000
+    depends_on:
+      - backend

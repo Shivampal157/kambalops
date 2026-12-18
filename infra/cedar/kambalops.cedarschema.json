@@ -1,0 +1,66 @@
+{
+  "": {
+    "entityTypes": {
+      "Volunteer": {
+        "shape": {
+          "type": "Record",
+          "attributes": {
+            "name": { "type": "String" },
+            "role": { "type": "String" },
+            "verified": { "type": "Boolean" },
+            "vehicle_capacity": { "type": "Long" },
+            "zone": { "type": "String" }
+          }
+        }
+      },
+      "Bundle": {
+        "shape": {
+          "type": "Record",
+          "attributes": {
+            "hub_id": { "type": "String" },
+            "tier": { "type": "String" },
+            "item_type": { "type": "String" },
+            "available_qty": { "type": "Long" }
+          }
+        }
+      },
+      "Claim": {
+        "shape": {
+          "type": "Record",
+          "attributes": {
+            "claimed_by": { "type": "Entity", "name": "Volunteer" },
+            "status": { "type": "String" }
+          }
+        }
+      }
+    },
+    "actions": {
+      "claimBundle": {
+        "appliesTo": {
+          "principalTypes": ["Volunteer"],
+          "resourceTypes": ["Bundle"],
+          "context": {
+            "type": "Record",
+            "attributes": {
+              "requested_qty": { "type": "Long" },
+              "active_claims": { "type": "Long" },
+              "ambient_temp_c": { "type": "Long" }
+            }
+          }
+        }
+      },
+      "confirmDelivery": {
+        "appliesTo": {
+          "principalTypes": ["Volunteer"],
+          "resourceTypes": ["Claim"]
+        }
+      },
+      "rerouteDispatch": {
+        "appliesTo": {
+          "principalTypes": ["Volunteer"],
+          "resourceTypes": ["Claim"]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,211 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  KambalOps — Cold-Wave Blanket Relief & Zero-Collision Dispatch Engine
+  Built for WeMakeDevs x AWS Builder Center WinterHacks 2026.
+
+Parameters:
+  StageName:
+    Type: String
+    Default: prod
+  BedrockModelId:
+    Type: String
+    Default: apac.anthropic.claude-3-5-sonnet-20241022-v2:0
+    Description: Amazon Bedrock model ID used by AWS Strands Agents in cloud mode
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 512
+    Architectures:
+      - x86_64
+    Environment:
+      Variables:
+        AWS_MODE: cloud
+        TABLE_NAME: !Ref KambalOpsTable
+        EVENT_BUS_NAME: !Ref KambalOpsEventBus
+        ALERTS_TOPIC_ARN: !Ref KambalOpsAlertsTopic
+        LEASE_STATE_MACHINE_ARN: !Ref ClaimLeaseStateMachine
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # 1. Amazon DynamoDB — Single-Table Design with Atomic Conditional Writes & TTL
+  # ---------------------------------------------------------------------------
+  KambalOpsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub kambalops-${StageName}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      TimeToLiveSpecification:
+        AttributeName: ttlEpoch
+        Enabled: true
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  # ---------------------------------------------------------------------------
+  # 2. Amazon EventBridge — Event-Driven Cold-Wave & Dispatch Bus
+  # ---------------------------------------------------------------------------
+  KambalOpsEventBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Sub kambalops-bus-${StageName}
+
+  # ---------------------------------------------------------------------------
+  # 3. Amazon SNS — Volunteer & Night-Shelter Urgency Notifications
+  # ---------------------------------------------------------------------------
+  KambalOpsAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub kambalops-alerts-${StageName}
+
+  # ---------------------------------------------------------------------------
+  # 4. API Gateway HTTP API v2
+  # ---------------------------------------------------------------------------
+  KambalOpsHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref StageName
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - X-Volunteer-Id
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+
+  # ---------------------------------------------------------------------------
+  # 5. Primary API Lambda (FastAPI + Mangum + AWS Cedar + Strands Agent + Polly)
+  # ---------------------------------------------------------------------------
+  KambalOpsApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: app.main.handler
+      Description: KambalOps core API, DynamoDB transactional claims, Cedar policy engine, and Strands Agent re-dispatcher
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref KambalOpsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt KambalOpsAlertsTopic.TopicName
+        - EventBridgePutEventsPolicy:
+            EventBusName: !Ref KambalOpsEventBus
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt ClaimLeaseStateMachine.Name
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+                - polly:SynthesizeSpeech
+              Resource: "*"
+      Events:
+        ApiProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref KambalOpsHttpApi
+            Path: /{proxy+}
+            Method: ANY
+        ApiRoot:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref KambalOpsHttpApi
+            Path: /
+            Method: ANY
+
+  # ---------------------------------------------------------------------------
+  # 6. Lease Reaper Lambda (Invoked by Step Functions Saga on Lease Timeout)
+  # ---------------------------------------------------------------------------
+  LeaseReaperFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: app.lease_saga.lambda_reaper_handler
+      Description: Atomically expires stalled volunteer claim leases and restores hub blanket stock
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref KambalOpsTable
+        - EventBridgePutEventsPolicy:
+            EventBusName: !Ref KambalOpsEventBus
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt KambalOpsAlertsTopic.TopicName
+
+  # ---------------------------------------------------------------------------
+  # 7. AWS Step Functions — Claim Lease TTL Auto-Recovery Saga
+  # ---------------------------------------------------------------------------
+  ClaimLeaseStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub kambalops-claim-lease-saga-${StageName}
+      DefinitionUri: stepfunctions/claim_lease_saga.asl.json
+      DefinitionSubstitutions:
+        KambalOpsTableName: !Ref KambalOpsTable
+        LeaseReaperFunctionArn: !GetAtt LeaseReaperFunction.Arn
+        EventBusName: !Ref KambalOpsEventBus
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref KambalOpsTable
+        - LambdaInvokePolicy:
+            FunctionName: !Ref LeaseReaperFunction
+        - EventBridgePutEventsPolicy:
+            EventBusName: !Ref KambalOpsEventBus
+
+  # ---------------------------------------------------------------------------
+  # 8. Frontend Static Hosting Bucket (S3 + Public Website / CloudFront Ready)
+  # ---------------------------------------------------------------------------
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      WebsiteConfiguration:
+        IndexDocument: index.html
+        ErrorDocument: index.html
+
+Outputs:
+  ApiEndpoint:
+    Description: KambalOps API Gateway HTTP API Endpoint
+    Value: !Sub "https://${KambalOpsHttpApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"
+  DynamoDBTableName:
+    Description: DynamoDB Single-Table Name
+    Value: !Ref KambalOpsTable
+  EventBusName:
+    Description: EventBridge Custom Bus
+    Value: !Ref KambalOpsEventBus
+  StateMachineArn:
+    Description: Step Functions Claim Lease Saga ARN
+    Value: !Ref ClaimLeaseStateMachine
+  AlertsTopicArn:
+    Description: SNS Cold-Wave Alerts Topic ARN
+    Value: !Ref KambalOpsAlertsTopic
+  FrontendBucketName:
+    Description: S3 Bucket for React Frontend
+    Value: !Ref FrontendBucket
