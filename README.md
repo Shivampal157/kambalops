@@ -2,7 +2,8 @@
 
 Winter blanket & jacket dispatch coordinator for Delhi-NCR night shelters (*Rain Basera*), built for **WinterHacks 2026** (WeMakeDevs x AWS Builder Center).
 
-Team: Prachi Yadav (`@prachiyadav`), Shivam Pal (`@shivampal157`), Dharmendra Rajpurohit (`@dharmendra`)
+- **Live Deployment (`ap-south-1` Mumbai)**: https://g3emwecc1k.execute-api.ap-south-1.amazonaws.com
+- **Team**: Prachi Yadav (`@prachiyadav`), Shivam Pal (`@shivampal157`), Dharmendra Rajpurohit (`@dharmendra`)
 
 ## Motivation
 
