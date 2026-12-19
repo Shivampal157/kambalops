@@ -84,12 +84,11 @@ Resources:
       TopicName: !Sub kambalops-alerts-${StageName}
 
   # ---------------------------------------------------------------------------
-  # 4. API Gateway HTTP API v2
+  # 4. API Gateway HTTP API v2 ($default stage for clean root & /api/* routing)
   # ---------------------------------------------------------------------------
   KambalOpsHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
-      StageName: !Ref StageName
       CorsConfiguration:
         AllowOrigins:
           - "*"
@@ -181,7 +180,7 @@ Resources:
             EventBusName: !Ref KambalOpsEventBus
 
   # ---------------------------------------------------------------------------
-  # 8. Frontend Static Hosting (S3 + Amazon CloudFront HTTPS CDN)
+  # 8. Frontend Asset Archive Bucket (Amazon S3)
   # ---------------------------------------------------------------------------
   FrontendBucket:
     Type: AWS::S3::Bucket
@@ -192,67 +191,13 @@ Resources:
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
 
-  FrontendOAC:
-    Type: AWS::CloudFront::OriginAccessControl
-    Properties:
-      OriginAccessControlConfig:
-        Name: !Sub kambalops-oac-${StageName}-${AWS::StackName}
-        OriginAccessControlOriginType: s3
-        SigningBehavior: always
-        SigningProtocol: sigv4
-
-  FrontendDistribution:
-    Type: AWS::CloudFront::Distribution
-    Properties:
-      DistributionConfig:
-        Enabled: true
-        DefaultRootObject: index.html
-        HttpVersion: http2
-        Origins:
-          - Id: S3FrontendOrigin
-            DomainName: !GetAtt FrontendBucket.RegionalDomainName
-            OriginAccessControlId: !GetAtt FrontendOAC.Id
-            S3OriginConfig:
-              OriginAccessIdentity: ""
-        DefaultCacheBehavior:
-          TargetOriginId: S3FrontendOrigin
-          ViewerProtocolPolicy: redirect-to-https
-          AllowedMethods: [GET, HEAD, OPTIONS]
-          CachedMethods: [GET, HEAD]
-          Compress: true
-          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
-        CustomErrorResponses:
-          - ErrorCode: 403
-            ResponseCode: 200
-            ResponsePagePath: /index.html
-          - ErrorCode: 404
-            ResponseCode: 200
-            ResponsePagePath: /index.html
-
-  FrontendBucketPolicy:
-    Type: AWS::S3::BucketPolicy
-    Properties:
-      Bucket: !Ref FrontendBucket
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Sid: AllowCloudFrontRead
-            Effect: Allow
-            Principal:
-              Service: cloudfront.amazonaws.com
-            Action: s3:GetObject
-            Resource: !Sub "${FrontendBucket.Arn}/*"
-            Condition:
-              StringEquals:
-                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}"
-
 Outputs:
   LiveAppUrl:
-    Description: KambalOps Live HTTPS CloudFront URL
-    Value: !Sub "https://${FrontendDistribution.DomainName}"
+    Description: KambalOps Live HTTPS Application URL (API Gateway + Lambda SPA)
+    Value: !Sub "https://${KambalOpsHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
   ApiEndpoint:
     Description: KambalOps API Gateway HTTP API Endpoint
-    Value: !Sub "https://${KambalOpsHttpApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"
+    Value: !Sub "https://${KambalOpsHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
   DynamoDBTableName:
     Description: DynamoDB Single-Table Name
     Value: !Ref KambalOpsTable
@@ -266,5 +211,5 @@ Outputs:
     Description: SNS Cold-Wave Alerts Topic ARN
     Value: !Ref KambalOpsAlertsTopic
   FrontendBucketName:
-    Description: S3 Bucket for React Frontend
+    Description: S3 Bucket for Frontend Assets
     Value: !Ref FrontendBucket

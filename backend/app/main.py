@@ -497,11 +497,13 @@ def reset_demo() -> dict[str, str]:
     return {"status": "reset", "message": "KambalOps Delhi-NCR winter relief state freshly seeded."}
 
 
-# Serve built React SPA automatically when running locally (while keeping /api/* untouched)
-_FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
-if _FRONTEND_DIST.is_dir():
-    app.mount("/", StaticFiles(directory=str(_FRONTEND_DIST), html=True), name="frontend")
+# Serve built React SPA (from bundled Lambda static_dist or local frontend/dist) while keeping /api/* untouched
+_LAMBDA_STATIC = Path(__file__).resolve().parent / "static_dist"
+_LOCAL_STATIC = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+_STATIC_DIR = _LAMBDA_STATIC if _LAMBDA_STATIC.is_dir() else _LOCAL_STATIC
+if _STATIC_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=str(_STATIC_DIR), html=True), name="frontend")
 
 
 # AWS Lambda entrypoint for API Gateway HTTP API v2 (infra/template.yaml)
-handler = Mangum(app)
+handler = Mangum(app, lifespan="off")

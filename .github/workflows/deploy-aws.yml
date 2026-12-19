@@ -14,7 +14,7 @@ on:
 
 jobs:
   deploy:
-    name: Build & Deploy Serverless Stack + CloudFront UI
+    name: Build & Deploy Serverless AWS Stack
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +38,15 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ inputs.aws_region }}
 
-      - name: SAM Build & Deploy Backend + CloudFront Infrastructure
+      - name: Build Frontend SPA & Bundle into Lambda Static Assets
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+          rm -rf ../backend/app/static_dist
+          cp -r dist ../backend/app/static_dist
+
+      - name: SAM Build & Deploy Serverless Infrastructure
         working-directory: infra
         run: |
           sam build --template-file template.yaml
@@ -50,28 +58,18 @@ jobs:
             --no-confirm-changeset \
             --no-fail-on-empty-changeset
 
-      - name: Fetch Stack Outputs
-        id: outputs
+      - name: Sync Frontend Build to S3 & Verify Live AWS Endpoint
         run: |
-          API_URL=$(aws cloudformation describe-stacks --stack-name "${{ inputs.stack_name }}" --region "${{ inputs.aws_region }}" --query "Stacks[0].Outputs[?OutputKey=='ApiEndpoint'].OutputValue" --output text)
           BUCKET=$(aws cloudformation describe-stacks --stack-name "${{ inputs.stack_name }}" --region "${{ inputs.aws_region }}" --query "Stacks[0].Outputs[?OutputKey=='FrontendBucketName'].OutputValue" --output text)
           APP_URL=$(aws cloudformation describe-stacks --stack-name "${{ inputs.stack_name }}" --region "${{ inputs.aws_region }}" --query "Stacks[0].Outputs[?OutputKey=='LiveAppUrl'].OutputValue" --output text)
-          echo "api_url=$API_URL" >> $GITHUB_OUTPUT
-          echo "bucket=$BUCKET" >> $GITHUB_OUTPUT
-          echo "app_url=$APP_URL" >> $GITHUB_OUTPUT
-
-      - name: Build Frontend Against Live API Gateway & Upload to S3
-        working-directory: frontend
-        env:
-          VITE_API_BASE_URL: ${{ steps.outputs.outputs.api_url }}
-        run: |
-          npm ci
-          npm run build
-          aws s3 sync dist/ "s3://${{ steps.outputs.outputs.bucket }}" --delete
-
-      - name: Print Live KambalOps Deployment Summary
-        run: |
+          DDB_TABLE=$(aws cloudformation describe-stacks --stack-name "${{ inputs.stack_name }}" --region "${{ inputs.aws_region }}" --query "Stacks[0].Outputs[?OutputKey=='DynamoDBTableName'].OutputValue" --output text)
+          SFN_ARN=$(aws cloudformation describe-stacks --stack-name "${{ inputs.stack_name }}" --region "${{ inputs.aws_region }}" --query "Stacks[0].Outputs[?OutputKey=='StateMachineArn'].OutputValue" --output text)
+          aws s3 sync frontend/dist/ "s3://${BUCKET}" --delete
+          echo "LIVE_AWS_URL=${APP_URL}"
+          curl -fsS "${APP_URL}/api/health"
+          echo ""
           echo "## KambalOps Live on AWS (${{ inputs.aws_region }})" >> $GITHUB_STEP_SUMMARY
-          echo "- **Live CloudFront App URL**: ${{ steps.outputs.outputs.app_url }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **API Gateway Endpoint**: ${{ steps.outputs.outputs.api_url }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **S3 Frontend Bucket**: ${{ steps.outputs.outputs.bucket }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Live HTTPS App & API URL**: ${APP_URL}" >> $GITHUB_STEP_SUMMARY
+          echo "- **DynamoDB Table**: \`${DDB_TABLE}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Step Functions Saga**: \`${SFN_ARN}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **S3 Bucket**: \`${BUCKET}\`" >> $GITHUB_STEP_SUMMARY

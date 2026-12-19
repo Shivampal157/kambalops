@@ -9,6 +9,7 @@ __pycache__/
 # Node / Frontend
 frontend/node_modules/
 frontend/dist/
+backend/app/static_dist/
 .vite/
 
 # AWS SAM / Local
