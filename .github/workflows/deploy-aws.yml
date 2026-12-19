@@ -1,0 +1,77 @@
+name: Deploy to AWS Cloud
+
+on:
+  workflow_dispatch:
+    inputs:
+      aws_region:
+        description: 'AWS region to deploy KambalOps into'
+        required: true
+        default: 'ap-south-1'
+      stack_name:
+        description: 'CloudFormation / SAM stack name'
+        required: true
+        default: 'kambalops-winterhacks'
+
+jobs:
+  deploy:
+    name: Build & Deploy Serverless Stack + CloudFront UI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: aws-actions/setup-sam@v2
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ inputs.aws_region }}
+
+      - name: SAM Build & Deploy Backend + CloudFront Infrastructure
+        working-directory: infra
+        run: |
+          sam build --template-file template.yaml
+          sam deploy \
+            --stack-name "${{ inputs.stack_name }}" \
+            --region "${{ inputs.aws_region }}" \
+            --resolve-s3 \
+            --capabilities CAPABILITY_IAM \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset
+
+      - name: Fetch Stack Outputs
+        id: outputs
+        run: |
+          API_URL=$(aws cloudformation describe-stacks --stack-name "${{ inputs.stack_name }}" --region "${{ inputs.aws_region }}" --query "Stacks[0].Outputs[?OutputKey=='ApiEndpoint'].OutputValue" --output text)
+          BUCKET=$(aws cloudformation describe-stacks --stack-name "${{ inputs.stack_name }}" --region "${{ inputs.aws_region }}" --query "Stacks[0].Outputs[?OutputKey=='FrontendBucketName'].OutputValue" --output text)
+          APP_URL=$(aws cloudformation describe-stacks --stack-name "${{ inputs.stack_name }}" --region "${{ inputs.aws_region }}" --query "Stacks[0].Outputs[?OutputKey=='LiveAppUrl'].OutputValue" --output text)
+          echo "api_url=$API_URL" >> $GITHUB_OUTPUT
+          echo "bucket=$BUCKET" >> $GITHUB_OUTPUT
+          echo "app_url=$APP_URL" >> $GITHUB_OUTPUT
+
+      - name: Build Frontend Against Live API Gateway & Upload to S3
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ steps.outputs.outputs.api_url }}
+        run: |
+          npm ci
+          npm run build
+          aws s3 sync dist/ "s3://${{ steps.outputs.outputs.bucket }}" --delete
+
+      - name: Print Live KambalOps Deployment Summary
+        run: |
+          echo "## KambalOps Live on AWS (${{ inputs.aws_region }})" >> $GITHUB_STEP_SUMMARY
+          echo "- **Live CloudFront App URL**: ${{ steps.outputs.outputs.app_url }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **API Gateway Endpoint**: ${{ steps.outputs.outputs.api_url }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **S3 Frontend Bucket**: ${{ steps.outputs.outputs.bucket }}" >> $GITHUB_STEP_SUMMARY
