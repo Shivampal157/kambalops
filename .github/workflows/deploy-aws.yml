@@ -49,6 +49,11 @@ jobs:
       - name: SAM Build & Deploy Serverless Infrastructure
         working-directory: infra
         run: |
+          STATUS=$(aws cloudformation describe-stacks --stack-name "${{ inputs.stack_name }}" --region "${{ inputs.aws_region }}" --query "Stacks[0].StackStatus" --output text 2>/dev/null || echo "NONE")
+          if [ "$STATUS" = "REVIEW_IN_PROGRESS" ] || [ "$STATUS" = "ROLLBACK_COMPLETE" ]; then
+            aws cloudformation delete-stack --stack-name "${{ inputs.stack_name }}" --region "${{ inputs.aws_region }}"
+            aws cloudformation wait stack-delete-complete --stack-name "${{ inputs.stack_name }}" --region "${{ inputs.aws_region }}"
+          fi
           sam build --template-file template.yaml
           sam deploy \
             --stack-name "${{ inputs.stack_name }}" \

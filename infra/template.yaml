@@ -26,7 +26,6 @@ Globals:
         TABLE_NAME: !Ref KambalOpsTable
         EVENT_BUS_NAME: !Ref KambalOpsEventBus
         ALERTS_TOPIC_ARN: !Ref KambalOpsAlertsTopic
-        LEASE_STATE_MACHINE_ARN: !Ref ClaimLeaseStateMachine
         BEDROCK_MODEL_ID: !Ref BedrockModelId
 
 Resources:
@@ -112,6 +111,9 @@ Resources:
       CodeUri: ../backend/
       Handler: app.main.handler
       Description: KambalOps core API, DynamoDB transactional claims, Cedar policy engine, and Strands Agent re-dispatcher
+      Environment:
+        Variables:
+          LEASE_STATE_MACHINE_ARN: !Ref ClaimLeaseStateMachine
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref KambalOpsTable
@@ -119,9 +121,11 @@ Resources:
             TopicName: !GetAtt KambalOpsAlertsTopic.TopicName
         - EventBridgePutEventsPolicy:
             EventBusName: !Ref KambalOpsEventBus
-        - StepFunctionsExecutionPolicy:
-            StateMachineName: !GetAtt ClaimLeaseStateMachine.Name
         - Statement:
+            - Effect: Allow
+              Action:
+                - states:StartExecution
+              Resource: !Ref ClaimLeaseStateMachine
             - Effect: Allow
               Action:
                 - bedrock:InvokeModel
